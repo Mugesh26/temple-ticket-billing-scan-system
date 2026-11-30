@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Temple System Setup Wizard</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 24px;
+      background: #faf7f2;
+      color: #2b2b2b;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      border: 1px solid #e2d7c7;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0 0 6px 0;
+      color: #7b1113;
+    }
+    p {
+      font-size: 13px;
+      color: #666;
+      margin: 0 0 20px 0;
+    }
+    .mode-select {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .mode-card {
+      flex: 1;
+      padding: 16px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+    .mode-card.selected {
+      border-color: #7b1113;
+      background: #fdf5e6;
+    }
+    .mode-title {
+      font-weight: bold;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+    .mode-desc {
+      font-size: 11px;
+      color: #777;
+    }
+    .field-group {
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      font-size: 13px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      outline: none;
+    }
+    input:focus {
+      border-color: #e65100;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+    }
+    .btn {
+      width: 100%;
+      padding: 12px;
+      background: #7b1113;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .btn:hover {
+      background: #58080a;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>Temple System Setup Wizard</h1>
+    <p>Select workstation role and configure database or server connection.</p>
+
+    <div class="mode-select">
+      <div id="mode-server" class="mode-card selected" onclick="selectMode('SERVER')">
+        <div class="mode-title">🖥️ Server Mode (Main Counter PC)</div>
+        <div class="mode-desc">Runs database server & serves client PCs on temple LAN</div>
+      </div>
+      <div id="mode-client" class="mode-card" onclick="selectMode('CLIENT')">
+        <div class="mode-title">🚪 Client Mode (Gate PC / Extra Counter)</div>
+        <div class="mode-desc">Connects to main counter PC via LAN address</div>
+      </div>
+    </div>
+
+    <!-- SERVER CONFIG FIELDS -->
+    <div id="server-fields">
+      <div class="field-group">
+        <label>PostgreSQL Host</label>
+        <input type="text" id="db-host" value="localhost">
+      </div>
+      <div class="row">
+        <div class="field-group" style="flex:1;">
+          <label>Port</label>
+          <input type="text" id="db-port" value="5432">
+        </div>
+        <div class="field-group" style="flex:2;">
+          <label>Database Name</label>
+          <input type="text" id="db-name" value="temple_tickets">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field-group" style="flex:1;">
+          <label>User</label>
+          <input type="text" id="db-user" value="postgres">
+        </div>
+        <div class="field-group" style="flex:1;">
+          <label>Password</label>
+          <input type="password" id="db-pass" value="postgres">
+        </div>
+      </div>
+    </div>
+
+    <!-- CLIENT CONFIG FIELDS -->
+    <div id="client-fields" style="display:none;">
+      <div class="field-group">
+        <label>Server PC LAN Address</label>
+        <input type="text" id="server-url" value="http://192.168.1.10:4000" placeholder="http://<Server-IP>:4000">
+      </div>
+    </div>
+
+    <button class="btn" onclick="saveSetup()">Complete Setup & Launch</button>
+  </div>
+
+  <script>
+    let currentMode = 'SERVER';
+
+    function selectMode(mode) {
+      currentMode = mode;
+      document.getElementById('mode-server').className = 'mode-card ' + (mode === 'SERVER' ? 'selected' : '');
+      document.getElementById('mode-client').className = 'mode-card ' + (mode === 'CLIENT' ? 'selected' : '');
+      document.getElementById('server-fields').style.display = mode === 'SERVER' ? 'block' : 'none';
+      document.getElementById('client-fields').style.display = mode === 'CLIENT' ? 'block' : 'none';
+    }
+
+    async function saveSetup() {
+      const config = {
+        mode: currentMode
+      };
+
+      if (currentMode === 'SERVER') {
+        config.db = {
+          host: document.getElementById('db-host').value.trim(),
+          port: document.getElementById('db-port').value.trim(),
+          database: document.getElementById('db-name').value.trim(),
+          user: document.getElementById('db-user').value.trim(),
+          password: document.getElementById('db-pass').value
+        };
+      } else {
+        config.serverUrl = document.getElementById('server-url').value.trim();
+      }
+
+      if (window.electronAPI && typeof window.electronAPI.saveSetupConfig === 'function') {
+        await window.electronAPI.saveSetupConfig(config);
+        window.close();
+      } else {
+        alert('Saved config: ' + JSON.stringify(config));
+      }
+    }
+  </script>
+</body>
+</html>

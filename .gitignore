@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Production builds & packaged installers
+dist/
+client/dist/
+build/*.exe
+*.exe
+
+# Secrets and environment files (NEVER commit secrets to GitHub)
+.env
+*.env
+.env.local
+server/.env
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# Backups & data
+backups/
+data/
