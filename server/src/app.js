@@ -85,7 +85,10 @@ const clientBuildPath = path.resolve(__dirname, '../../client/dist');
 app.use(express.static(clientBuildPath));
 
 // For any non-API routes, serve client index.html (SPA routing)
-app.get('*', (req, res, next) => {
+app.use((req, res, next) => {
+  if (req.method !== 'GET') {
+    return next();
+  }
   if (req.path.startsWith('/api')) {
     return res.status(404).json({ success: false, error: 'NotFound', message: 'API endpoint not found' });
   }

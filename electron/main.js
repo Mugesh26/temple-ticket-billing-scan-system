@@ -5,7 +5,7 @@ const fs = require('fs');
 const http = require('http');
 const { exec } = require('child_process');
 
-const isDev = !app.isPackaged || process.env.NODE_ENV === 'development';
+const isDev = process.env.NODE_ENV === 'development';
 
 let mainWindow = null;
 let tray = null;

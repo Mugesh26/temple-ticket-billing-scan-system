@@ -10,7 +10,7 @@
     "dev:server": "cd server && npm run dev",
     "dev:client": "cd client && npm run dev",
     "dev:electron": "electron .",
-    "dev": "concurrently -k -p \"[{name}]\" -n \"SERVER,CLIENT,ELECTRON\" -c \"yellow.bold,cyan.bold,magenta.bold\" \"npm run dev:server\" \"npm run dev:client\" \"wait-on http://localhost:5173 && electron .\"",
+    "dev": "concurrently -k -p \"[{name}]\" -n \"SERVER,CLIENT,ELECTRON\" -c \"yellow.bold,cyan.bold,magenta.bold\" \"npm run dev:server\" \"npm run dev:client\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
     "build:client": "cd client && npm run build",
     "build:server": "cd server && npm run build",
     "build": "npm run build:client",
@@ -84,6 +84,7 @@
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.12.1",
     "pg": "^8.23.1",
+    "pg-mem": "^3.0.14",
     "zod": "^4.6.7"
   }
 }
