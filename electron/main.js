@@ -66,36 +66,43 @@ async function startEmbeddedServer(config) {
     const db = require('../server/src/db');
     const { runMigrations, runSeeds } = require('../database/migrate.js');
 
-    // Run migrations and seeds if PostgreSQL is reachable, else fall back to pg-mem
-    try {
-      const pool = db.getPool();
-      await pool.query('SELECT 1 AS health');
-      await runMigrations(pool);
-      await runSeeds(pool);
-      console.log('[SERVER] Database migrations & seeds executed successfully.');
-    } catch (dbErr) {
-      console.warn('[SERVER] PostgreSQL not yet connected/running on startup:', dbErr.message);
-      console.log('[SERVER] Activating in-memory database engine (pg-mem) with pre-seeded data...');
+    // 1. Bind and open port 4000 immediately in <20ms so connection is NEVER refused
+    await new Promise((resolve) => {
+      embeddedServer = serverApp.listen(4000, '0.0.0.0', () => {
+        console.log('[SERVER] Temple Ticket Server listening on http://0.0.0.0:4000');
+        resolve();
+      });
+      embeddedServer.on('error', (err) => {
+        if (err.code === 'EADDRINUSE') {
+          console.log('[SERVER] Port 4000 already in use (possibly another instance running).');
+          resolve();
+        } else {
+          console.error('[SERVER] Server error:', err);
+          resolve();
+        }
+      });
+    });
+
+    // 2. Initialize database asynchronously in background without delaying HTTP UI serving
+    (async () => {
       try {
-        const { setupTestDb } = require('../server/src/testing/testHelper');
-        await setupTestDb();
-        console.log('[SERVER] In-memory database engine active.');
-      } catch (memErr) {
-        console.warn('[SERVER] In-memory setup notice:', memErr.message);
+        const pool = db.getPool();
+        await pool.query('SELECT 1 AS health');
+        await runMigrations(pool);
+        await runSeeds(pool);
+        console.log('[SERVER] Database migrations & seeds executed successfully.');
+      } catch (dbErr) {
+        console.warn('[SERVER] PostgreSQL not yet connected/running on startup:', dbErr.message);
+        console.log('[SERVER] Activating in-memory database engine (pg-mem) with pre-seeded data...');
+        try {
+          const { setupTestDb } = require('../server/src/testing/testHelper');
+          await setupTestDb();
+          console.log('[SERVER] In-memory database engine active.');
+        } catch (memErr) {
+          console.warn('[SERVER] In-memory setup notice:', memErr.message);
+        }
       }
-    }
-
-    embeddedServer = serverApp.listen(4000, '0.0.0.0', () => {
-      console.log('[SERVER] Temple Ticket Server listening on http://0.0.0.0:4000');
-    });
-
-    embeddedServer.on('error', (err) => {
-      if (err.code === 'EADDRINUSE') {
-        console.log('[SERVER] Port 4000 already in use (possibly another instance running).');
-      } else {
-        console.error('[SERVER] Server error:', err);
-      }
-    });
+    })();
 
     // Start daily backup scheduler
     scheduleDailyBackup(config);
@@ -287,7 +294,7 @@ async function createMainWindow(targetUrl) {
 
   // If loading localhost server, wait for it to be ready
   if (targetUrl.includes('localhost:4000') || targetUrl.includes('127.0.0.1:4000')) {
-    await waitForServer('http://localhost:4000', 4000);
+    await waitForServer('http://localhost:4000', 8000);
   }
 
   console.log('[WINDOW] Loading URL:', targetUrl);
