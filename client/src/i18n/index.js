@@ -4,8 +4,8 @@ import { initReactI18next } from 'react-i18next';
 const resources = {
   en: {
     translation: {
-      app_title: 'Temple Ticket Billing & Scan System',
-      temple_default_name: 'Arulmigu Sri Meenakshi Sundareswarar Temple',
+      app_title: 'Ashtabhuja Perumal Kovil Temple - Ticket System',
+      temple_default_name: 'Ashtabhuja Perumal Kovil Temple',
       nav: {
         counter: 'Counter Billing',
         gate_scan: 'Gate Scanner',
@@ -141,8 +141,8 @@ const resources = {
   },
   ta: {
     translation: {
-      app_title: 'திருக்கோயில் அனுமதிச் சீட்டு மற்றும் நுழைவு சரிபார்ப்பு அமைப்பு',
-      temple_default_name: 'அருள்மிகு மீனாட்சி சுந்தரேஸ்வரர் திருக்கோயில்',
+      app_title: 'அருள்மிகு அஷ்டபுஜ பெருமாள் திருக்கோயில் - அனுமதிச் சீட்டு அமைப்பு',
+      temple_default_name: 'அருள்மிகு அஷ்டபுஜ பெருமாள் திருக்கோயில்',
       nav: {
         counter: 'கட்டண ரசீது பிரிவு',
         gate_scan: 'நுழைவு வாயில் ஸ்கேனர்',

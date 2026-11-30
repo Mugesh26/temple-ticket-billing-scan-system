@@ -6,7 +6,7 @@ const { runMigrations, runSeeds } = require(path.resolve(__dirname, '../../datab
 
 async function startServer() {
   try {
-    console.log(`[SERVER] Initializing Temple Ticket Billing & Scan System Server...`);
+    console.log(`[SERVER] Initializing Ashtabhuja Perumal Kovil Temple Server...`);
     console.log(`[SERVER] Connecting to database at ${config.db.host}:${config.db.port}/${config.db.database}...`);
 
     let pool = db.getPool();
@@ -33,7 +33,7 @@ async function startServer() {
 
     const server = app.listen(config.port, config.host, () => {
       console.log(`=================================================================`);
-      console.log(`  Temple Ticket Billing & Scan System Server Started`);
+      console.log(`  Ashtabhuja Perumal Kovil Temple Server Started`);
       console.log(`  Listening on: http://${config.host}:${config.port}`);
       console.log(`  Environment:  ${config.env}`);
       console.log(`=================================================================`);

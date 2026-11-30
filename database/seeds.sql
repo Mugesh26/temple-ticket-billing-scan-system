@@ -13,12 +13,12 @@ ON CONFLICT DO NOTHING;
 -- Default System Settings
 INSERT INTO system_settings (key, value)
 VALUES 
-    ('temple_name_en', 'Arulmigu Sri Meenakshi Sundareswarar Temple'),
-    ('temple_name_ta', 'அருள்மிகு மீனாட்சி சுந்தரேஸ்வரர் திருக்கோயில்'),
-    ('temple_address_en', 'Madurai, Tamil Nadu - 625001'),
-    ('temple_address_ta', 'மதுரை, தமிழ்நாடு - 625001'),
+    ('temple_name_en', 'Ashtabhuja Perumal Kovil Temple'),
+    ('temple_name_ta', 'அருள்மிகு அஷ்டபுஜ பெருமாள் திருக்கோயில்'),
+    ('temple_address_en', 'Kanchipuram, Tamil Nadu - 631501'),
+    ('temple_address_ta', 'காஞ்சிபுரம், தமிழ்நாடு - 631501'),
     ('ticket_footer_en', 'Valid for single entry only on the date of issue. No refunds.'),
     ('ticket_footer_ta', 'வழங்கப்பட்ட தேதியில் ஒரு முறை மட்டுமே செல்லுபடியாகும். கட்டணம் திரும்பப் பெறப்படாது.'),
-    ('gate_name', 'Main South Gopuram Gate'),
+    ('gate_name', 'Main Gopuram Gate'),
     ('selected_printer', '')
-ON CONFLICT (key) DO NOTHING;
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;

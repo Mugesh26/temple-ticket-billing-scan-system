@@ -39,7 +39,7 @@
   },
   "build": {
     "appId": "com.temple.ticketbilling",
-    "productName": "Temple Ticket Billing & Scan System",
+    "productName": "Ashtabhuja Perumal Kovil Temple",
     "copyright": "Copyright © 2026",
     "asar": false,
     "directories": {
@@ -69,8 +69,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Temple Ticket System",
-      "artifactName": "Temple-Ticket-System-Setup-${version}.${ext}",
+      "shortcutName": "Ashtabhuja Perumal Kovil Temple",
+      "artifactName": "Ashtabhuja-Perumal-Kovil-Temple-Setup-${version}.${ext}",
       "include": "build/installer.nsh"
     }
   },

@@ -201,7 +201,7 @@ async function createMainWindow(targetUrl) {
     height: 850,
     minWidth: 1024,
     minHeight: 700,
-    title: 'Temple Ticket Billing & Scan System',
+    title: 'Ashtabhuja Perumal Kovil Temple - Ticket System',
     backgroundColor: '#FAF5EE',
     icon: path.join(__dirname, '../build/icon.ico'),
     webPreferences: {
@@ -350,7 +350,7 @@ function setupTray() {
           }
         }
       ]);
-      tray.setToolTip('Temple Ticket Billing & Scan System');
+      tray.setToolTip('Ashtabhuja Perumal Kovil Temple - Ticket System');
       tray.setContextMenu(contextMenu);
       tray.on('double-click', () => {
         if (mainWindow) {

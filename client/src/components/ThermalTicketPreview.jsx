@@ -55,10 +55,10 @@ export default function ThermalTicketPreview({ ticket, onClose }) {
         {/* 80mm Receipt Content */}
         <div className="p-6 overflow-y-auto max-h-[70vh] bg-amber-50/20 text-center text-xs">
           <div className="font-bold text-sm text-gray-900 font-tamil">
-            {settings.temple_name_ta || 'அருள்மிகு மீனாட்சி சுந்தரேஸ்வரர் திருக்கோயில்'}
+            {settings.temple_name_ta || 'அருள்மிகு அஷ்டபுஜ பெருமாள் திருக்கோயில்'}
           </div>
           <div className="font-semibold text-xs text-gray-800">
-            {settings.temple_name_en || 'Arulmigu Sri Meenakshi Sundareswarar Temple'}
+            {settings.temple_name_en || 'Ashtabhuja Perumal Kovil Temple'}
           </div>
           <div className="text-[10px] text-gray-600 mt-1">
             {settings.temple_address_ta} | {settings.temple_address_en}

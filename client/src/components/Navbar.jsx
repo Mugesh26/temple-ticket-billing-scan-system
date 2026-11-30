@@ -31,8 +31,8 @@ export default function Navbar() {
   };
 
   const templeTitle = currentLang.startsWith('ta')
-    ? (settings.temple_name_ta || 'அருள்மிகு மீனாட்சி சுந்தரேஸ்வரர் திருக்கோயில்')
-    : (settings.temple_name_en || 'Sri Meenakshi Temple');
+    ? (settings.temple_name_ta || 'அருள்மிகு அஷ்டபுஜ பெருமாள் திருக்கோயில்')
+    : (settings.temple_name_en || 'Ashtabhuja Perumal Kovil Temple');
 
   // Role-based navigation items
   const navItems = [];

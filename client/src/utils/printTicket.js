@@ -21,10 +21,10 @@ export function generateTicketHtml(ticket, settings) {
 
   const barcodeSvgHtml = svgNode.outerHTML;
 
-  const templeEn = settings.temple_name_en || 'Arulmigu Sri Meenakshi Sundareswarar Temple';
-  const templeTa = settings.temple_name_ta || 'அருள்மிகு மீனாட்சி சுந்தரேஸ்வரர் திருக்கோயில்';
-  const addressEn = settings.temple_address_en || 'Madurai, Tamil Nadu';
-  const addressTa = settings.temple_address_ta || 'மதுரை, தமிழ்நாடு';
+  const templeEn = settings.temple_name_en || 'Ashtabhuja Perumal Kovil Temple';
+  const templeTa = settings.temple_name_ta || 'அருள்மிகு அஷ்டபுஜ பெருமாள் திருக்கோயில்';
+  const addressEn = settings.temple_address_en || 'Kanchipuram, Tamil Nadu';
+  const addressTa = settings.temple_address_ta || 'காஞ்சிபுரம், தமிழ்நாடு';
   const footerEn = settings.ticket_footer_en || 'Valid for single entry only on the date of issue.';
   const footerTa = settings.ticket_footer_ta || 'வழங்கப்பட்ட தேதியில் ஒரு முறை மட்டுமே செல்லுபடியாகும்.';
 
