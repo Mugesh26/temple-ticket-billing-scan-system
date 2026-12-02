@@ -42,6 +42,7 @@
     "productName": "Ashtabhuja Perumal Kovil Temple",
     "copyright": "Copyright © 2026",
     "asar": false,
+    "afterPack": "build/afterPack.js",
     "directories": {
       "output": "dist",
       "buildResources": "build"
