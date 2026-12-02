@@ -55,11 +55,17 @@ async function startEmbeddedServer(config) {
     
     process.env.PORT = '4000';
     process.env.HOST = '0.0.0.0';
-    process.env.DB_HOST = config?.db?.host || 'localhost';
-    process.env.DB_PORT = config?.db?.port || '5432';
-    process.env.DB_NAME = config?.db?.database || 'temple_tickets';
-    process.env.DB_USER = config?.db?.user || 'postgres';
-    process.env.DB_PASSWORD = config?.db?.password || 'postgres';
+    if (config?.db?.connectionString) {
+      process.env.DATABASE_URL = config.db.connectionString;
+    } else {
+      delete process.env.DATABASE_URL;
+      process.env.DB_HOST = config?.db?.host || 'localhost';
+      process.env.DB_PORT = config?.db?.port || '5432';
+      process.env.DB_NAME = config?.db?.database || 'temple_tickets';
+      process.env.DB_USER = config?.db?.user || 'postgres';
+      process.env.DB_PASSWORD = config?.db?.password || 'postgres';
+      process.env.DB_SSL = config?.db?.ssl ? 'true' : 'false';
+    }
     process.env.BACKUP_DIR = config?.backupDir || path.join(app.getPath('userData'), 'backups');
 
     const serverApp = require('../server/src/app');
@@ -125,8 +131,17 @@ function stopEmbeddedServer() {
   }
 }
 
-// Automatic daily backup: runs pg_dump and keeps last 14 backups
+// Automatic daily backup: runs pg_dump for local PostgreSQL and keeps last 14 backups
 function scheduleDailyBackup(config) {
+  const isRemoteSupabase = Boolean(
+    config?.db?.connectionString ||
+    (config?.db?.host && (config.db.host.includes('supabase.co') || config.db.host.includes('supabase.com')))
+  );
+  if (isRemoteSupabase) {
+    console.log('[BACKUP] Remote Supabase database configured; skipping local pg_dump backup.');
+    return;
+  }
+
   const backupDir = config?.backupDir || path.join(app.getPath('userData'), 'backups');
   if (!fs.existsSync(backupDir)) {
     fs.mkdirSync(backupDir, { recursive: true });
@@ -341,6 +356,12 @@ function setupTray() {
             }
           }
         },
+        {
+          label: 'Database / Server Setup...',
+          click: () => {
+            createSetupWizardWindow();
+          }
+        },
         { type: 'separator' },
         {
           label: 'Quit',
@@ -372,6 +393,12 @@ ipcMain.handle('get-config', () => {
 ipcMain.handle('save-setup-config', async (event, config) => {
   const success = saveConfig(config);
   if (success) {
+    if (embeddedServer) {
+      stopEmbeddedServer();
+      app.relaunch();
+      app.exit(0);
+      return true;
+    }
     if (config.mode === 'SERVER') {
       await startEmbeddedServer(config);
       createMainWindow('http://localhost:4000');

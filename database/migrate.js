@@ -42,8 +42,13 @@ async function runMigrations(pool) {
  */
 async function runSeeds(pool) {
   console.log('[DB] Running seeds...');
-  const seedsSql = fs.readFileSync(path.join(__dirname, 'seeds.sql'), 'utf8');
-  await pool.query(seedsSql);
+  const existingTypes = await pool.query('SELECT COUNT(*) AS count FROM ticket_types');
+  if (parseInt(existingTypes.rows[0].count, 10) === 0) {
+    const seedsSql = fs.readFileSync(path.join(__dirname, 'seeds.sql'), 'utf8');
+    await pool.query(seedsSql);
+  } else {
+    console.log('[DB] Ticket types and settings already seeded; skipping default seed SQL.');
+  }
 
   // Check default admin
   const adminUsername = process.env.DEFAULT_ADMIN_USERNAME || 'admin';

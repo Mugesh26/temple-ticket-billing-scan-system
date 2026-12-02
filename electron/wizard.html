@@ -117,6 +117,10 @@
     <!-- SERVER CONFIG FIELDS -->
     <div id="server-fields">
       <div class="field-group">
+        <label>Supabase / PostgreSQL Connection String (Optional — overrides fields below)</label>
+        <input type="password" id="db-url" placeholder="postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres">
+      </div>
+      <div class="field-group">
         <label>PostgreSQL Host</label>
         <input type="text" id="db-host" value="localhost">
       </div>
@@ -156,6 +160,26 @@
   <script>
     let currentMode = 'SERVER';
 
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (window.electronAPI && typeof window.electronAPI.getConfig === 'function') {
+        const cfg = await window.electronAPI.getConfig();
+        if (cfg) {
+          selectMode(cfg.mode || 'SERVER');
+          if (cfg.db) {
+            if (cfg.db.connectionString) document.getElementById('db-url').value = cfg.db.connectionString;
+            if (cfg.db.host) document.getElementById('db-host').value = cfg.db.host;
+            if (cfg.db.port) document.getElementById('db-port').value = cfg.db.port;
+            if (cfg.db.database) document.getElementById('db-name').value = cfg.db.database;
+            if (cfg.db.user) document.getElementById('db-user').value = cfg.db.user;
+            if (cfg.db.password) document.getElementById('db-pass').value = cfg.db.password;
+          }
+          if (cfg.serverUrl) {
+            document.getElementById('server-url').value = cfg.serverUrl;
+          }
+        }
+      }
+    });
+
     function selectMode(mode) {
       currentMode = mode;
       document.getElementById('mode-server').className = 'mode-card ' + (mode === 'SERVER' ? 'selected' : '');
@@ -170,7 +194,9 @@
       };
 
       if (currentMode === 'SERVER') {
+        const connectionString = document.getElementById('db-url').value.trim();
         config.db = {
+          connectionString: connectionString || undefined,
           host: document.getElementById('db-host').value.trim(),
           port: document.getElementById('db-port').value.trim(),
           database: document.getElementById('db-name').value.trim(),
