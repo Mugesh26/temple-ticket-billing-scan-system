@@ -52,9 +52,11 @@ async function setupTestDb() {
   // Seed default users for testing
   const salt = await bcrypt.genSalt(10);
   const defaultAdminPass = process.env.NODE_ENV === 'test' ? 'Admin@123' : (process.env.DEFAULT_ADMIN_PASSWORD || 'TempleAdmin@2026');
+  const counterPass = process.env.NODE_ENV === 'test' ? 'Counter@123' : 'Counter@2026';
+  const gatePass = process.env.NODE_ENV === 'test' ? 'Gate@123' : 'Gate@2026';
   const adminHash = await bcrypt.hash(defaultAdminPass, salt);
-  const counterHash = await bcrypt.hash('Counter@123', salt);
-  const gateHash = await bcrypt.hash('Gate@123', salt);
+  const counterHash = await bcrypt.hash(counterPass, salt);
+  const gateHash = await bcrypt.hash(gatePass, salt);
 
   await poolInstance.query(`
     INSERT INTO users (name, username, password_hash, role, is_active, must_change_password)

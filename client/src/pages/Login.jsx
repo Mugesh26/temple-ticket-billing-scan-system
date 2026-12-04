@@ -196,14 +196,14 @@ export default function Login() {
               </button>
               <button
                 type="button"
-                onClick={() => { setUsername('counter1'); setPassword('Counter@123'); }}
+                onClick={() => { setUsername('counter1'); setPassword('Counter@2026'); }}
                 className="px-2.5 py-1 text-xs bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 rounded font-medium transition"
               >
                 Counter
               </button>
               <button
                 type="button"
-                onClick={() => { setUsername('gate1'); setPassword('Gate@123'); }}
+                onClick={() => { setUsername('gate1'); setPassword('Gate@2026'); }}
                 className="px-2.5 py-1 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded font-medium transition"
               >
                 Gate

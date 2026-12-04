@@ -11,6 +11,7 @@ let mainWindow = null;
 let tray = null;
 let embeddedServer = null;
 let backupInterval = null;
+let activeServerUrl = 'http://127.0.0.1:4000';
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'temple_config.json');
@@ -72,43 +73,48 @@ async function startEmbeddedServer(config) {
     const db = require('../server/src/db');
     const { runMigrations, runSeeds } = require('../database/migrate.js');
 
-    // 1. Bind and open port 4000 immediately in <20ms so connection is NEVER refused
-    await new Promise((resolve) => {
-      embeddedServer = serverApp.listen(4000, '0.0.0.0', () => {
-        console.log('[SERVER] Temple Ticket Server listening on http://0.0.0.0:4000');
-        resolve();
+    // 1. Bind HTTP server (prefer port 4000; if occupied by another app, bind a free port)
+    const listenOnPort = (port) => new Promise((resolve) => {
+      const srv = serverApp.listen(port, '0.0.0.0', () => {
+        const boundPort = srv.address().port;
+        activeServerUrl = `http://127.0.0.1:${boundPort}`;
+        console.log(`[SERVER] Temple Ticket Server listening on ${activeServerUrl}`);
+        resolve(srv);
       });
-      embeddedServer.on('error', (err) => {
-        if (err.code === 'EADDRINUSE') {
-          console.log('[SERVER] Port 4000 already in use (possibly another instance running).');
-          resolve();
+      srv.on('error', (err) => {
+        if (err.code === 'EADDRINUSE' && port !== 0) {
+          console.warn(`[SERVER] Port ${port} already in use; selecting a free port...`);
+          resolve(null);
         } else {
           console.error('[SERVER] Server error:', err);
-          resolve();
+          resolve(null);
         }
       });
     });
 
-    // 2. Initialize database asynchronously in background without delaying HTTP UI serving
-    (async () => {
+    embeddedServer = await listenOnPort(4000);
+    if (!embeddedServer) {
+      embeddedServer = await listenOnPort(0);
+    }
+
+    // 2. Initialize database before opening the login screen so /api/health & auth are ready
+    try {
+      const pool = db.getPool();
+      await pool.query('SELECT 1 AS health');
+      await runMigrations(pool);
+      await runSeeds(pool);
+      console.log('[SERVER] Database migrations & seeds executed successfully.');
+    } catch (dbErr) {
+      console.warn('[SERVER] PostgreSQL not connected on startup:', dbErr.message);
+      console.log('[SERVER] Activating in-memory database engine (pg-mem) with pre-seeded data...');
       try {
-        const pool = db.getPool();
-        await pool.query('SELECT 1 AS health');
-        await runMigrations(pool);
-        await runSeeds(pool);
-        console.log('[SERVER] Database migrations & seeds executed successfully.');
-      } catch (dbErr) {
-        console.warn('[SERVER] PostgreSQL not yet connected/running on startup:', dbErr.message);
-        console.log('[SERVER] Activating in-memory database engine (pg-mem) with pre-seeded data...');
-        try {
-          const { setupTestDb } = require('../server/src/testing/testHelper');
-          await setupTestDb();
-          console.log('[SERVER] In-memory database engine active.');
-        } catch (memErr) {
-          console.warn('[SERVER] In-memory setup notice:', memErr.message);
-        }
+        const { setupTestDb } = require('../server/src/testing/testHelper');
+        await setupTestDb();
+        console.log('[SERVER] In-memory database engine active.');
+      } catch (memErr) {
+        console.warn('[SERVER] In-memory setup notice:', memErr.message);
       }
-    })();
+    }
 
     // Start daily backup scheduler
     scheduleDailyBackup(config);
@@ -307,9 +313,9 @@ async function createMainWindow(targetUrl) {
     mainWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(errorHtml)}`);
   });
 
-  // If loading localhost server, wait for it to be ready
-  if (targetUrl.includes('localhost:4000') || targetUrl.includes('127.0.0.1:4000')) {
-    await waitForServer('http://localhost:4000', 8000);
+  // If loading local embedded server, wait for it to be ready
+  if (targetUrl.startsWith('http://127.0.0.1:') || targetUrl.startsWith('http://localhost:')) {
+    await waitForServer(targetUrl, 8000);
   }
 
   console.log('[WINDOW] Loading URL:', targetUrl);
@@ -401,9 +407,9 @@ ipcMain.handle('save-setup-config', async (event, config) => {
     }
     if (config.mode === 'SERVER') {
       await startEmbeddedServer(config);
-      createMainWindow('http://localhost:4000');
+      createMainWindow(activeServerUrl);
     } else {
-      createMainWindow(config.serverUrl || 'http://localhost:4000');
+      createMainWindow(config.serverUrl || 'http://127.0.0.1:4000');
     }
   }
   return success;
@@ -482,9 +488,9 @@ app.whenReady().then(async () => {
     createMainWindow('http://localhost:5173');
   } else if (config.mode === 'SERVER') {
     await startEmbeddedServer(config);
-    createMainWindow('http://localhost:4000');
+    createMainWindow(activeServerUrl);
   } else {
-    createMainWindow(config.serverUrl || 'http://localhost:4000');
+    createMainWindow(config.serverUrl || 'http://127.0.0.1:4000');
   }
 
   app.on('activate', () => {
@@ -493,7 +499,7 @@ app.whenReady().then(async () => {
         createMainWindow('http://localhost:5173');
       } else {
         const cfg = loadConfig() || { mode: 'SERVER' };
-        createMainWindow(cfg.mode === 'SERVER' ? 'http://localhost:4000' : cfg.serverUrl);
+        createMainWindow(cfg.mode === 'SERVER' ? activeServerUrl : cfg.serverUrl);
       }
     }
   });

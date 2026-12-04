@@ -33,8 +33,9 @@
   "devDependencies": {
     "concurrently": "^9.2.5",
     "cross-env": "^7.0.3",
-    "electron": "^33.4.11",
-    "electron-builder": "^25.1.8",
+    "electron": "^45.6.1",
+    "electron-builder": "^25.1.0",
+    "prisma": "^8.0.0-rc.39",
     "wait-on": "^8.0.5"
   },
   "build": {
@@ -76,7 +77,9 @@
     }
   },
   "dependencies": {
-    "@supabase/server": "^1.9.2",
+    "@supabase/server": "^1.10.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "express": "^4.21.2",
