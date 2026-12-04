@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { printTicket } from '../utils/printTicket';
 import ThermalTicketPreview from '../components/ThermalTicketPreview';
+import LiveBillPreview from '../components/LiveBillPreview';
 import { 
   Plus, 
   Minus, 
@@ -105,6 +106,16 @@ export default function Counter() {
   const totalQuantity = ticketTypes.reduce((sum, tt) => {
     return sum + (quantities[tt.id] || 0);
   }, 0);
+
+  const selectedItems = ticketTypes
+    .filter((tt) => (quantities[tt.id] || 0) > 0)
+    .map((tt) => ({
+      id: tt.id,
+      name_en: tt.name_en,
+      name_ta: tt.name_ta,
+      price: tt.price,
+      quantity: quantities[tt.id]
+    }));
 
   const handleTakePayment = async () => {
     if (totalQuantity <= 0 || submitting) return;
@@ -453,6 +464,20 @@ export default function Counter() {
             </div>
 
           </div>
+
+          {/* Live Bill Preview directly below Devotee & Visit Details */}
+          <LiveBillPreview
+            selectedItems={selectedItems}
+            devoteeName={devoteeName}
+            devoteePhone={devoteePhone}
+            visitDate={visitDate}
+            slot={slot}
+            paymentMode={paymentMode}
+            totalAmount={totalAmount}
+            totalQuantity={totalQuantity}
+            lastBill={lastBill}
+            onPreviewTicket={(tkt) => setPreviewTicket(tkt)}
+          />
         </div>
 
       </div>
