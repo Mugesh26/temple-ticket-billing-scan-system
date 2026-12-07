@@ -4,6 +4,7 @@ const { z } = require('zod');
 const db = require('../db');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
+const { getTempleDateString, formatDateOnly } = require('../utils/dateHelper');
 
 const scanSchema = z.object({
   ticket_code: z.string().min(1, 'Ticket code is required'),
@@ -19,9 +20,10 @@ router.post('/', validate({ body: scanSchema }), async (req, res, next) => {
     const rawCode = req.body.ticket_code.trim().toUpperCase();
     const gateName = req.body.gate_name || req.headers['x-gate-name'] || 'Main Gate';
     const userId = req.user.id;
+    const todayStr = getTempleDateString();
 
     // Critical atomic update:
-    // Only transitions from 'ISSUED' to 'USED' if valid_date matches CURRENT_DATE
+    // Only transitions from 'ISSUED' to 'USED' if valid_date matches today's temple date (IST)
     const updateResult = await db.query(`
       UPDATE tickets
       SET status = 'USED',
@@ -29,9 +31,9 @@ router.post('/', validate({ body: scanSchema }), async (req, res, next) => {
           scanned_by = $1
       WHERE ticket_code = $2
         AND status = 'ISSUED'
-        AND valid_date = CURRENT_DATE
+        AND valid_date = $3::date
       RETURNING *
-    `, [userId, rawCode]);
+    `, [userId, rawCode, todayStr]);
 
     if (updateResult.rows.length === 1) {
       // 1. Exactly 1 row affected -> VALID entry!
@@ -108,8 +110,7 @@ router.post('/', validate({ body: scanSchema }), async (req, res, next) => {
         cancel_reason: ticket.cancel_reason
       };
 
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const ticketDateStr = new Date(ticket.valid_date).toISOString().slice(0, 10);
+      const ticketDateStr = formatDateOnly(ticket.valid_date);
 
       if (ticket.status === 'USED') {
         failureResult = 'ALREADY_USED';

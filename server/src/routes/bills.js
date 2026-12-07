@@ -5,6 +5,7 @@ const db = require('../db');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { recordAudit } = require('../middleware/audit');
+const { getTempleDateString } = require('../utils/dateHelper');
 
 const createBillSchema = z.object({
   items: z.array(z.object({
@@ -24,7 +25,7 @@ router.post('/', authenticate, requireRole(['COUNTER', 'ADMIN']), validate({ bod
   const client = await db.getClient();
   try {
     const { items, payment_mode, devotee_name, devotee_phone, idempotency_key } = req.body;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getTempleDateString();
     const validDate = req.body.valid_date || today;
     const dateCompact = validDate.replace(/-/g, '');
 

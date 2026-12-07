@@ -18,11 +18,12 @@ function validate({ body, query, params }) {
       next();
     } catch (err) {
       if (err instanceof ZodError) {
+        const issues = err.issues || err.errors || [];
         return res.status(400).json({
           success: false,
           error: 'ValidationError',
           message: 'Invalid request data',
-          details: err.errors.map(e => ({
+          details: issues.map(e => ({
             field: e.path.join('.'),
             message: e.message
           }))

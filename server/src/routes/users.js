@@ -18,7 +18,7 @@ const createUserSchema = z.object({
 
 const updateUserSchema = z.object({
   name: z.string().min(2).optional(),
-  password: z.string().min(6).optional(),
+  password: z.string().min(6).optional().or(z.literal('')),
   role: z.enum(['ADMIN', 'COUNTER', 'GATE']).optional(),
   is_active: z.boolean().optional(),
   must_change_password: z.boolean().optional()

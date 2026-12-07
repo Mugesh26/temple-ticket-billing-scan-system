@@ -111,10 +111,14 @@ export default function Admin() {
     try {
       const url = editingUserId ? `/api/users/${editingUserId}` : '/api/users';
       const method = editingUserId ? 'PUT' : 'POST';
+      const payload = { ...userFormData };
+      if (editingUserId && !payload.password) {
+        delete payload.password;
+      }
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(userFormData)
+        body: JSON.stringify(payload)
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.message || 'Failed to save user');

@@ -31,7 +31,9 @@ export default function Counter() {
   const [quantities, setQuantities] = useState({}); // { [typeId]: number }
   const [devoteeName, setDevoteeName] = useState('');
   const [devoteePhone, setDevoteePhone] = useState('');
-  const [visitDate, setVisitDate] = useState(new Date().toISOString().slice(0, 10));
+  const [visitDate, setVisitDate] = useState(() =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+  );
   const [slot, setSlot] = useState('');
   const [paymentMode, setPaymentMode] = useState('CASH');
 

@@ -2,12 +2,13 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { authenticate, requireRole } = require('../middleware/auth');
+const { getTempleDateString } = require('../utils/dateHelper');
 
 // All reports require ADMIN role
 router.use(authenticate, requireRole(['ADMIN']));
 
 function getDateRange(query) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTempleDateString();
   const from = query.from || query.date || today;
   const to = query.to || query.date || today;
   return { from, to };
@@ -20,25 +21,27 @@ router.get('/daily', async (req, res, next) => {
 
     const summaryRes = await db.query(`
       SELECT 
-        COUNT(DISTINCT b.id) AS total_bills,
-        COUNT(t.id) AS total_tickets,
+        COUNT(b.id) AS total_bills,
+        COALESCE((
+          SELECT COUNT(t.id)
+          FROM tickets t
+          JOIN bills bt ON t.bill_id = bt.id
+          WHERE bt.created_at::date >= $1 AND bt.created_at::date <= $2
+        ), 0) AS total_tickets,
         COALESCE(SUM(b.total_amount), 0) AS total_revenue,
         COALESCE(SUM(CASE WHEN b.payment_mode = 'CASH' THEN b.total_amount ELSE 0 END), 0) AS cash_revenue,
         COALESCE(SUM(CASE WHEN b.payment_mode = 'UPI' THEN b.total_amount ELSE 0 END), 0) AS upi_revenue,
         COALESCE(SUM(CASE WHEN b.payment_mode = 'CARD' THEN b.total_amount ELSE 0 END), 0) AS card_revenue
       FROM bills b
-      LEFT JOIN tickets t ON b.id = t.bill_id
       WHERE b.created_at::date >= $1 AND b.created_at::date <= $2
     `, [from, to]);
 
     const dailyBreakdown = await db.query(`
       SELECT 
         b.created_at::date AS date,
-        COUNT(DISTINCT b.id) AS bills_count,
-        COUNT(t.id) AS tickets_count,
+        COUNT(b.id) AS bills_count,
         COALESCE(SUM(b.total_amount), 0) AS revenue
       FROM bills b
-      LEFT JOIN tickets t ON b.id = t.bill_id
       WHERE b.created_at::date >= $1 AND b.created_at::date <= $2
       GROUP BY b.created_at::date
       ORDER BY b.created_at::date ASC
@@ -72,7 +75,7 @@ router.get('/by-type', async (req, res, next) => {
         COUNT(t.id) AS tickets_sold,
         COUNT(CASE WHEN t.status = 'USED' THEN 1 END) AS tickets_used,
         COUNT(CASE WHEN t.status = 'CANCELLED' THEN 1 END) AS tickets_cancelled,
-        COALESCE(SUM(tt.price), 0) AS total_revenue
+        COALESCE(SUM(CASE WHEN t.status != 'CANCELLED' THEN tt.price ELSE 0 END), 0) AS total_revenue
       FROM ticket_types tt
       LEFT JOIN tickets t ON tt.id = t.ticket_type_id 
         AND t.valid_date >= $1 AND t.valid_date <= $2
@@ -97,15 +100,27 @@ router.get('/by-staff', async (req, res, next) => {
         u.name,
         u.username,
         u.role,
-        COUNT(DISTINCT b.id) AS bills_generated,
-        COUNT(t.id) AS tickets_sold,
-        COALESCE(SUM(b.total_amount), 0) AS total_collected
+        COALESCE(bs.bills_generated, 0) AS bills_generated,
+        COALESCE(ts.tickets_sold, 0) AS tickets_sold,
+        COALESCE(bs.total_collected, 0) AS total_collected
       FROM users u
-      LEFT JOIN bills b ON u.id = b.created_by 
-        AND b.created_at::date >= $1 AND b.created_at::date <= $2
-      LEFT JOIN tickets t ON b.id = t.bill_id
+      LEFT JOIN (
+        SELECT created_by,
+               COUNT(id) AS bills_generated,
+               COALESCE(SUM(total_amount), 0) AS total_collected
+        FROM bills
+        WHERE created_at::date >= $1 AND created_at::date <= $2
+        GROUP BY created_by
+      ) bs ON u.id = bs.created_by
+      LEFT JOIN (
+        SELECT b.created_by,
+               COUNT(t.id) AS tickets_sold
+        FROM tickets t
+        JOIN bills b ON t.bill_id = b.id
+        WHERE b.created_at::date >= $1 AND b.created_at::date <= $2
+        GROUP BY b.created_by
+      ) ts ON u.id = ts.created_by
       WHERE u.role IN ('COUNTER', 'ADMIN')
-      GROUP BY u.id, u.name, u.username, u.role
       ORDER BY total_collected DESC
     `, [from, to]);
 

@@ -25,7 +25,7 @@ export default function Reports() {
   const { t, i18n } = useTranslation();
   const { token } = useAuth();
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   const [fromDate, setFromDate] = useState(today);
   const [toDate, setToDate] = useState(today);
 
