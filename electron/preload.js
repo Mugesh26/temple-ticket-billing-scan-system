@@ -5,5 +5,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   saveSetupConfig: (config) => ipcRenderer.invoke('save-setup-config', config),
   openSetup: () => ipcRenderer.invoke('open-setup-wizard'),
   getPrinters: () => ipcRenderer.invoke('get-printers'),
-  printTicketHtml: (htmlContent, deviceName) => ipcRenderer.invoke('print-ticket-html', htmlContent, deviceName)
+  printTicketHtml: (htmlContent, deviceName, printOptions) => ipcRenderer.invoke('print-ticket-html', htmlContent, deviceName, printOptions)
 });

@@ -1,50 +1,92 @@
 import React, { useEffect, useRef } from 'react';
 import JsBarcode from 'jsbarcode';
 import { useSettings } from '../context/SettingsContext';
+import { printTicketBatch } from '../utils/printTicket';
+import { getLabelConfig } from '../utils/labelConfig';
 import { Printer, X } from 'lucide-react';
-import { printTicket } from '../utils/printTicket';
 
-export default function ThermalTicketPreview({ ticket, onClose }) {
-  const { settings } = useSettings();
-  const barcodeRef = useRef(null);
+function BarcodeCell({ ticket, cfg }) {
+  const svgRef = useRef(null);
 
   useEffect(() => {
-    if (ticket && barcodeRef.current) {
+    if (ticket && svgRef.current) {
       try {
-        JsBarcode(barcodeRef.current, ticket.ticket_code, {
+        const pxHeight = Math.max(18, Math.round(cfg.barcodeHeightMm * 3));
+        JsBarcode(svgRef.current, ticket.ticket_code, {
           format: 'CODE128',
-          width: 2,
-          height: 50,
+          width: cfg.barWidth,
+          height: pxHeight,
           displayValue: false,
-          margin: 0
+          margin: 2
         });
       } catch (err) {
         console.error('JsBarcode render error in preview:', err);
       }
     }
-  }, [ticket]);
+  }, [ticket, cfg.barcodeHeightMm, cfg.barWidth]);
 
-  if (!ticket) return null;
+  if (!ticket) {
+    return (
+      <div
+        style={{ height: `${Math.max(44, Math.min(90, cfg.heightMm * 3.2))}px` }}
+        className="flex-1 border border-dashed border-gray-200 rounded flex items-center justify-center text-[9px] text-gray-300"
+      >
+        Empty
+      </div>
+    );
+  }
 
-  const validDateFormatted = ticket.valid_date 
-    ? new Date(ticket.valid_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-    : new Date().toLocaleDateString('en-IN');
+  return (
+    <div
+      style={{ height: `${Math.max(44, Math.min(90, cfg.heightMm * 3.2))}px` }}
+      className="flex-1 bg-white border border-gray-300 rounded px-1.5 py-1 flex flex-col items-center justify-center overflow-hidden"
+    >
+      <svg
+        ref={svgRef}
+        style={{ height: `${Math.max(22, Math.min(68, cfg.barcodeHeightMm * 2.8))}px` }}
+        className="w-full max-w-[160px]"
+      />
+      {cfg.showCode && (
+        <div className="font-mono font-bold text-[9px] tracking-wider text-gray-900 leading-none mt-0.5">
+          {ticket.ticket_code}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ThermalTicketPreview({ ticket, tickets, onClose }) {
+  const { settings } = useSettings();
+  const cfg = getLabelConfig(settings);
+  const list = tickets && tickets.length > 0 ? tickets : (ticket ? [ticket] : []);
+
+  if (list.length === 0) return null;
+
+  const rows = [];
+  for (let i = 0; i < list.length; i += cfg.columns) {
+    const row = [];
+    for (let c = 0; c < cfg.columns; c++) {
+      row.push(list[i + c] || null);
+    }
+    rows.push(row);
+  }
 
   const handlePrint = async () => {
-    await printTicket(ticket, settings);
+    await printTicketBatch(list, settings);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border-2 border-temple-gold flex flex-col">
-        
+      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border-2 border-temple-gold flex flex-col">
         {/* Header */}
         <div className="bg-temple-maroon text-white px-4 py-3 flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Printer className="w-4 h-4 text-amber-300" />
-            <span className="font-bold text-sm">80mm Thermal Ticket Preview</span>
+            <span className="font-bold text-sm">
+              {cfg.widthMm}×{cfg.heightMm}mm Barcode Preview ({cfg.columns}-up)
+            </span>
           </div>
-          <button 
+          <button
             onClick={onClose}
             className="text-amber-200 hover:text-white p-1 rounded-md"
           >
@@ -52,75 +94,22 @@ export default function ThermalTicketPreview({ ticket, onClose }) {
           </button>
         </div>
 
-        {/* 80mm Receipt Content */}
-        <div className="p-6 overflow-y-auto max-h-[70vh] bg-amber-50/20 text-center text-xs">
-          <div className="font-bold text-sm text-gray-900 font-tamil">
-            {settings.temple_name_ta || 'அருள்மிகு அஷ்டபுஜ பெருமாள் திருக்கோயில்'}
+        {/* Label Rows */}
+        <div className="p-5 overflow-y-auto max-h-[65vh] bg-stone-100 space-y-2">
+          <div className="text-[11px] text-center text-gray-500 font-medium mb-2">
+            {list.length} {list.length === 1 ? 'barcode' : 'barcodes'} • {rows.length} label {rows.length === 1 ? 'row' : 'rows'} ({cfg.widthMm}mm × {cfg.heightMm}mm)
           </div>
-          <div className="font-semibold text-xs text-gray-800">
-            {settings.temple_name_en || 'Ashtabhuja Perumal Kovil Temple'}
-          </div>
-          <div className="text-[10px] text-gray-600 mt-1">
-            {settings.temple_address_ta} | {settings.temple_address_en}
-          </div>
-
-          <div className="border-t border-dashed border-gray-400 my-3"></div>
-
-          <div className="bg-gray-100 p-2 rounded border border-gray-300 my-2">
-            <div className="font-bold text-sm text-temple-maroon font-tamil">
-              {ticket.ticket_type_name_ta}
+          {rows.map((rowTickets, idx) => (
+            <div
+              key={idx}
+              style={{ gap: `${Math.max(4, cfg.colGapMm * 2)}px` }}
+              className="bg-white p-1.5 rounded-lg border border-gray-300 shadow-sm flex"
+            >
+              {rowTickets.map((tkt, colIdx) => (
+                <BarcodeCell key={colIdx} ticket={tkt} cfg={cfg} />
+              ))}
             </div>
-            <div className="font-semibold text-xs text-gray-800">
-              {ticket.ticket_type_name_en}
-            </div>
-          </div>
-
-          <div className="text-xl font-black text-gray-900 my-2">
-            ₹ {parseFloat(ticket.price || 0).toFixed(2)}
-          </div>
-
-          <div className="border-t border-dashed border-gray-400 my-3"></div>
-
-          <div className="text-left space-y-1 text-[11px]">
-            <div className="flex justify-between">
-              <span className="text-gray-600 font-medium">Bill No / ரசீது:</span>
-              <span className="font-mono font-bold">{ticket.bill_no || '-'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-600 font-medium">Date / தேதி:</span>
-              <span className="font-bold">{validDateFormatted}</span>
-            </div>
-            {ticket.devotee_name && (
-              <div className="flex justify-between">
-                <span className="text-gray-600 font-medium">Devotee / பக்தர்:</span>
-                <span className="font-semibold">{ticket.devotee_name}</span>
-              </div>
-            )}
-            {ticket.slot && (
-              <div className="flex justify-between">
-                <span className="text-gray-600 font-medium">Slot:</span>
-                <span>{ticket.slot}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="border-t border-dashed border-gray-400 my-3"></div>
-
-          {/* Barcode Section */}
-          <div className="my-2 flex flex-col items-center">
-            <svg ref={barcodeRef} className="max-w-full h-14"></svg>
-            <div className="font-mono font-bold text-xs tracking-widest mt-1 text-gray-900">
-              {ticket.ticket_code}
-            </div>
-          </div>
-
-          <div className="border-t border-dashed border-gray-400 my-3"></div>
-
-          <div className="text-[9px] text-gray-600 space-y-1 font-tamil">
-            <div>{settings.ticket_footer_ta}</div>
-            <div className="font-sans">{settings.ticket_footer_en}</div>
-            <div className="font-bold text-gray-800 mt-2">*** ONE ENTRY ONLY / ஒரு முறை மட்டுமே ***</div>
-          </div>
+          ))}
         </div>
 
         {/* Footer Actions */}
@@ -139,7 +128,6 @@ export default function ThermalTicketPreview({ ticket, onClose }) {
             <span>Print Now</span>
           </button>
         </div>
-
       </div>
     </div>
   );

@@ -1,212 +1,157 @@
 import JsBarcode from 'jsbarcode';
+import { getLabelConfig } from './labelConfig';
 
-/**
- * Generates an 80mm thermal receipt HTML string ready for printing
- * Renders Tamil text cleanly with system Tamil fonts and embeds Code128 barcode
- */
-export function generateTicketHtml(ticket, settings) {
-  // Generate barcode SVG string
+function createBarcodeSvgHtml(ticketCode, cfg) {
   const svgNode = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   try {
-    JsBarcode(svgNode, ticket.ticket_code, {
+    // Convert mm to ~96dpi px for crisp SVG viewBox sizing
+    const heightPx = Math.max(18, Math.round(cfg.barcodeHeightMm * 3.78));
+    JsBarcode(svgNode, ticketCode, {
       format: 'CODE128',
-      width: 2.2,
-      height: 60,
+      width: cfg.barWidth,
+      height: heightPx,
       displayValue: false,
-      margin: 4
+      margin: 2
     });
   } catch (err) {
     console.error('JsBarcode generation error:', err);
   }
+  return svgNode.outerHTML;
+}
 
-  const barcodeSvgHtml = svgNode.outerHTML;
+/**
+ * Generates HTML for N-up (1, 2, or 3 columns) barcode-only labels for TVS LP46 Neo.
+ * Prints ONLY barcodes and optional ticket codes (no temple or customer details).
+ */
+export function generateTicketBatchHtml(tickets, settings = {}) {
+  const cfg = getLabelConfig(settings);
+  const list = Array.isArray(tickets) ? tickets : [tickets].filter(Boolean);
 
-  const templeEn = settings.temple_name_en || 'Ashtabhuja Perumal Kovil Temple';
-  const templeTa = settings.temple_name_ta || 'அருள்மிகு அஷ்டபுஜ பெருமாள் திருக்கோயில்';
-  const addressEn = settings.temple_address_en || 'Kanchipuram, Tamil Nadu';
-  const addressTa = settings.temple_address_ta || 'காஞ்சிபுரம், தமிழ்நாடு';
-  const footerEn = settings.ticket_footer_en || 'Valid for single entry only on the date of issue.';
-  const footerTa = settings.ticket_footer_ta || 'வழங்கப்பட்ட தேதியில் ஒரு முறை மட்டுமே செல்லுபடியாகும்.';
+  const rows = [];
+  for (let i = 0; i < list.length; i += cfg.columns) {
+    const row = [];
+    for (let c = 0; c < cfg.columns; c++) {
+      row.push(list[i + c] || null);
+    }
+    rows.push(row);
+  }
 
-  const validDateFormatted = ticket.valid_date 
-    ? new Date(ticket.valid_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-    : new Date().toLocaleDateString('en-IN');
+  const maxSvgWidthMm = Math.max(12, Number((cfg.cellWidthMm - 3).toFixed(2)));
+  const codeFontPt = cfg.heightMm <= 14 ? 6.5 : cfg.heightMm <= 26 ? 8 : 9.5;
 
-  const issueTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  const renderCell = (ticket) => {
+    if (!ticket) {
+      return '<div class="label-cell empty"></div>';
+    }
+    const barcodeSvgHtml = createBarcodeSvgHtml(ticket.ticket_code, cfg);
+    return `
+      <div class="label-cell">
+        <div class="barcode-wrap">${barcodeSvgHtml}</div>
+        ${cfg.showCode ? `<div class="ticket-code">${ticket.ticket_code}</div>` : ''}
+      </div>
+    `;
+  };
+
+  const rowsHtml = rows
+    .map((rowTickets, idx) => `
+      <div class="label-row ${idx < rows.length - 1 ? 'page-break' : ''}">
+        ${rowTickets.map(renderCell).join('')}
+      </div>
+    `)
+    .join('');
 
   return `
     <!DOCTYPE html>
     <html>
     <head>
       <meta charset="utf-8">
-      <title>Ticket - ${ticket.ticket_code}</title>
+      <title>Barcodes (${list.length})</title>
       <style>
         @page {
-          size: 80mm auto;
+          size: ${cfg.widthMm}mm ${cfg.heightMm}mm;
           margin: 0;
         }
-        body {
-          width: 72mm;
-          margin: 0 auto;
-          padding: 8px 4px;
-          font-family: 'Noto Sans Tamil', 'Latha', 'Inter', Arial, sans-serif;
-          color: #000;
+        * {
+          box-sizing: border-box;
+          margin: 0;
+          padding: 0;
+        }
+        html, body {
+          width: ${cfg.widthMm}mm;
           background: #fff;
-          font-size: 11px;
-          line-height: 1.3;
-          text-align: center;
+          color: #000;
+          font-family: 'Consolas', 'Courier New', monospace;
         }
-        .header-title-ta {
-          font-size: 13px;
-          font-weight: bold;
-          margin-bottom: 2px;
+        .label-row {
+          width: ${cfg.widthMm}mm;
+          height: ${cfg.heightMm}mm;
+          padding-top: ${cfg.topOffsetMm}mm;
+          padding-left: ${cfg.leftOffsetMm}mm;
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          justify-content: flex-start;
+          gap: ${cfg.colGapMm}mm;
+          overflow: hidden;
         }
-        .header-title-en {
-          font-size: 11px;
-          font-weight: 600;
-          margin-bottom: 2px;
+        .page-break {
+          page-break-after: always;
+          break-after: page;
         }
-        .address {
-          font-size: 9px;
-          color: #333;
-          margin-bottom: 4px;
+        .label-cell {
+          width: ${cfg.cellWidthMm}mm;
+          height: ${cfg.heightMm}mm;
+          padding: 0.5mm 1mm;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
         }
-        .divider {
-          border-top: 1px dashed #000;
-          margin: 6px 0;
-        }
-        .double-divider {
-          border-top: 2px solid #000;
-          margin: 6px 0;
-        }
-        .ticket-type-box {
-          padding: 4px;
-          background: #eee;
-          border: 1px solid #000;
-          margin: 4px 0;
-        }
-        .type-ta {
-          font-size: 14px;
-          font-weight: bold;
-        }
-        .type-en {
-          font-size: 12px;
-          font-weight: 600;
-        }
-        .price {
-          font-size: 18px;
-          font-weight: bold;
-          margin: 4px 0;
-        }
-        .meta-table {
+        .barcode-wrap {
           width: 100%;
-          text-align: left;
-          font-size: 10px;
-          margin: 4px 0;
+          height: ${cfg.barcodeHeightMm}mm;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
-        .meta-table td {
-          padding: 2px 0;
-        }
-        .meta-label {
-          font-weight: bold;
-          width: 45%;
-        }
-        .barcode-container {
-          margin: 8px auto 4px auto;
-          text-align: center;
-        }
-        .barcode-container svg {
-          max-width: 100%;
-          height: auto;
+        .barcode-wrap svg {
+          width: 100%;
+          max-width: ${maxSvgWidthMm}mm;
+          height: ${cfg.barcodeHeightMm}mm;
+          display: block;
         }
         .ticket-code {
-          font-family: monospace;
-          font-size: 13px;
+          font-size: ${codeFontPt}pt;
           font-weight: bold;
-          letter-spacing: 1px;
-          margin-top: 2px;
-        }
-        .footer {
-          font-size: 8.5px;
-          margin-top: 6px;
-          color: #222;
-        }
-        @media print {
-          body {
-            width: 72mm;
-          }
+          letter-spacing: 0.4px;
+          line-height: 1;
+          margin-top: 0.4mm;
+          text-align: center;
         }
       </style>
     </head>
     <body>
-      <div class="header-title-ta">${templeTa}</div>
-      <div class="header-title-en">${templeEn}</div>
-      <div class="address">${addressTa} | ${addressEn}</div>
-      <div class="divider"></div>
-
-      <div class="ticket-type-box">
-        <div class="type-ta">${ticket.ticket_type_name_ta || ''}</div>
-        <div class="type-en">${ticket.ticket_type_name_en || ''}</div>
-      </div>
-
-      <div class="price">₹ ${parseFloat(ticket.price || 0).toFixed(2)}</div>
-
-      <div class="divider"></div>
-
-      <table class="meta-table">
-        <tr>
-          <td class="meta-label">Bill No / ரசீது:</td>
-          <td>${ticket.bill_no || '-'}</td>
-        </tr>
-        <tr>
-          <td class="meta-label">Visit Date / தேதி:</td>
-          <td><b>${validDateFormatted}</b></td>
-        </tr>
-        ${ticket.slot ? `
-        <tr>
-          <td class="meta-label">Slot / பூஜை:</td>
-          <td>${ticket.slot}</td>
-        </tr>` : ''}
-        ${ticket.devotee_name ? `
-        <tr>
-          <td class="meta-label">Devotee / பக்தர்:</td>
-          <td>${ticket.devotee_name}</td>
-        </tr>` : ''}
-        <tr>
-          <td class="meta-label">Issued Time:</td>
-          <td>${issueTime}</td>
-        </tr>
-      </table>
-
-      <div class="divider"></div>
-
-      <div class="barcode-container">
-        ${barcodeSvgHtml}
-        <div class="ticket-code">${ticket.ticket_code}</div>
-      </div>
-
-      <div class="divider"></div>
-      <div class="footer">
-        <div>${footerTa}</div>
-        <div>${footerEn}</div>
-        <div style="margin-top: 4px; font-weight: bold;">*** ONE ENTRY ONLY / ஒரு முறை மட்டுமே ***</div>
-      </div>
+      ${rowsHtml}
     </body>
     </html>
   `;
 }
 
-/**
- * Print ticket silently via Electron IPC or printable browser frame
- */
-export async function printTicket(ticket, settings) {
-  const htmlContent = generateTicketHtml(ticket, settings);
+export function generateTicketHtml(ticket, settings = {}) {
+  return generateTicketBatchHtml([ticket], settings);
+}
+
+async function sendHtmlToPrinter(htmlContent, settings) {
+  const cfg = getLabelConfig(settings);
 
   // Check if running in Electron environment
   if (window.electronAPI && typeof window.electronAPI.printTicketHtml === 'function') {
     try {
-      const printer = settings.selected_printer || '';
-      return await window.electronAPI.printTicketHtml(htmlContent, printer);
+      const printer = settings?.selected_printer || '';
+      return await window.electronAPI.printTicketHtml(htmlContent, printer, {
+        pageSize: cfg.pageSizeMicrons
+      });
     } catch (e) {
       console.warn('Electron silent print failed, falling back to iframe print:', e);
     }
@@ -242,4 +187,20 @@ export async function printTicket(ticket, settings) {
       resolve({ success: true });
     }, 250);
   });
+}
+
+/**
+ * Print a batch of tickets according to configured label dimensions & columns
+ */
+export async function printTicketBatch(tickets, settings = {}) {
+  if (!tickets || tickets.length === 0) return { success: false };
+  const htmlContent = generateTicketBatchHtml(tickets, settings);
+  return sendHtmlToPrinter(htmlContent, settings);
+}
+
+/**
+ * Print single ticket (or list) using configured label dimensions
+ */
+export async function printTicket(ticket, settings = {}) {
+  return printTicketBatch(Array.isArray(ticket) ? ticket : [ticket], settings);
 }

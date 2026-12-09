@@ -1,104 +1,104 @@
 import React, { useEffect, useRef } from 'react';
 import JsBarcode from 'jsbarcode';
 import { useSettings } from '../context/SettingsContext';
-import { Receipt, Printer, Eye } from 'lucide-react';
+import { getLabelConfig } from '../utils/labelConfig';
+import { QrCode, Printer } from 'lucide-react';
 
-export default function LiveBillPreview({
-  selectedItems,
-  devoteeName,
-  devoteePhone,
-  visitDate,
-  slot,
-  paymentMode,
-  totalAmount,
-  totalQuantity,
-  lastBill,
-  onPreviewTicket
-}) {
-  const { settings } = useSettings();
-  const barcodeRef = useRef(null);
-
-  const hasDraftInput =
-    totalQuantity > 0 ||
-    Boolean(devoteeName && devoteeName.trim()) ||
-    Boolean(devoteePhone && devoteePhone.trim()) ||
-    Boolean(slot && slot.trim());
-
-  const showingGenerated = !hasDraftInput && Boolean(lastBill);
-  const firstGeneratedTicket = showingGenerated ? lastBill.tickets?.[0] : null;
-
-  const dateCompact = (visitDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
-  const barcodeValue = showingGenerated && firstGeneratedTicket
-    ? firstGeneratedTicket.ticket_code
-    : `TKT-${dateCompact}-0001`;
+function PreviewBarcodeCell({ code, isSample, cfg }) {
+  const svgRef = useRef(null);
 
   useEffect(() => {
-    if (barcodeRef.current && barcodeValue) {
+    if (code && svgRef.current) {
       try {
-        JsBarcode(barcodeRef.current, barcodeValue, {
+        const pxHeight = Math.max(18, Math.round(cfg.barcodeHeightMm * 3));
+        JsBarcode(svgRef.current, code, {
           format: 'CODE128',
-          width: 1.8,
-          height: 44,
+          width: cfg.barWidth,
+          height: pxHeight,
           displayValue: false,
-          margin: 0
+          margin: 2
         });
       } catch (err) {
         console.error('JsBarcode preview error:', err);
       }
     }
-  }, [barcodeValue]);
+  }, [code, cfg.barcodeHeightMm, cfg.barWidth]);
 
-  const displayDateSource = showingGenerated && firstGeneratedTicket?.valid_date
-    ? firstGeneratedTicket.valid_date
-    : visitDate;
+  if (!code) {
+    return (
+      <div
+        style={{ height: `${Math.max(40, Math.min(84, cfg.heightMm * 3.2))}px` }}
+        className="flex-1 border border-dashed border-gray-200 rounded bg-gray-50/70 flex items-center justify-center text-[9px] text-gray-400"
+      >
+        Blank ({cfg.cellWidthMm}×{cfg.heightMm}mm)
+      </div>
+    );
+  }
 
-  const formattedDate = displayDateSource
-    ? new Date(displayDateSource).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-      })
-    : new Date().toLocaleDateString('en-IN');
+  return (
+    <div
+      style={{ height: `${Math.max(40, Math.min(84, cfg.heightMm * 3.2))}px` }}
+      className={`flex-1 bg-white border rounded px-1.5 py-1 flex flex-col items-center justify-center overflow-hidden ${
+        isSample ? 'border-amber-300' : 'border-gray-300'
+      }`}
+    >
+      <svg
+        ref={svgRef}
+        style={{ height: `${Math.max(20, Math.min(64, cfg.barcodeHeightMm * 2.8))}px` }}
+        className="w-full max-w-[160px]"
+      />
+      {cfg.showCode && (
+        <div className="font-mono font-bold text-[9px] tracking-wider text-gray-900 leading-none mt-0.5">
+          {code}
+        </div>
+      )}
+    </div>
+  );
+}
 
-  const displayDevotee = showingGenerated ? lastBill.devotee_name : devoteeName.trim();
-  const displayPhone = showingGenerated ? lastBill.devotee_phone : devoteePhone.trim();
-  const displaySlot = showingGenerated ? firstGeneratedTicket?.slot : slot.trim();
-  const displayPayment = showingGenerated ? lastBill.payment_mode : paymentMode;
-  const displayTotal = showingGenerated
-    ? parseFloat(lastBill.total_amount || 0)
-    : totalAmount;
+export default function LiveBillPreview({
+  visitDate,
+  totalQuantity,
+  lastBill,
+  onPreviewAll
+}) {
+  const { settings } = useSettings();
+  const cfg = getLabelConfig(settings);
 
-  // Group generated tickets by type for bill line items
-  const generatedItems = showingGenerated && lastBill.tickets
-    ? Object.values(
-        lastBill.tickets.reduce((acc, tkt) => {
-          const key = `${tkt.ticket_type_id || tkt.ticket_type_name_en}`;
-          if (!acc[key]) {
-            acc[key] = {
-              id: key,
-              name_en: tkt.ticket_type_name_en,
-              name_ta: tkt.ticket_type_name_ta,
-              price: parseFloat(tkt.price || 0),
-              quantity: 0
-            };
-          }
-          acc[key].quantity += 1;
-          return acc;
-        }, {})
-      )
-    : [];
+  const isDraft = totalQuantity > 0;
+  const showingGenerated = !isDraft && Boolean(lastBill?.tickets?.length);
 
-  const lineItems = showingGenerated ? generatedItems : selectedItems;
-  const ticketCount = showingGenerated ? (lastBill.tickets?.length || 0) : totalQuantity;
+  const dateCompact = (visitDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+
+  const previewCodes = showingGenerated
+    ? lastBill.tickets.map((t) => t.ticket_code)
+    : Array.from({ length: totalQuantity }, (_, i) =>
+        `T${dateCompact}${String(i + 1).padStart(6, '0')}`
+      );
+
+  const rows = [];
+  for (let i = 0; i < previewCodes.length; i += cfg.columns) {
+    const row = [];
+    for (let c = 0; c < cfg.columns; c++) {
+      row.push(previewCodes[i + c] || null);
+    }
+    rows.push(row);
+  }
+
+  const maxVisibleRows = 6;
+  const visibleRows = rows.slice(0, maxVisibleRows);
+  const hiddenRows = rows.length - visibleRows.length;
 
   return (
     <div className="bg-white rounded-2xl border border-temple-sandalwood-border shadow-md overflow-hidden">
       {/* Header Bar */}
       <div className="px-4 py-2.5 bg-amber-50/90 border-b border-temple-sandalwood-border flex items-center justify-between">
         <div className="flex items-center space-x-2">
-          <Receipt className="w-4 h-4 text-temple-maroon" />
+          <QrCode className="w-4 h-4 text-temple-maroon" />
           <span className="text-xs font-bold text-temple-maroon uppercase tracking-wider">
-            {showingGenerated ? 'Generated Bill / உருவாக்கப்பட்ட ரசீது' : 'Bill Preview / ரசீது முன்னோட்டம்'}
+            {showingGenerated
+              ? `Printed Barcodes (${cfg.widthMm}×${cfg.heightMm}mm)`
+              : `Barcode Preview (${cfg.widthMm}×${cfg.heightMm}mm)`}
           </span>
         </div>
         <span
@@ -108,149 +108,62 @@ export default function LiveBillPreview({
               : 'bg-amber-100 text-amber-900 border border-amber-300'
           }`}
         >
-          {showingGenerated ? lastBill.bill_no : 'LIVE DRAFT'}
+          {showingGenerated
+            ? `${previewCodes.length} Printed`
+            : totalQuantity > 0
+              ? `${totalQuantity} ${totalQuantity === 1 ? 'Barcode' : 'Barcodes'} (${rows.length} ${rows.length === 1 ? 'Row' : 'Rows'})`
+              : `${cfg.columns}-UP (${cfg.cellWidthMm}×${cfg.heightMm}mm)`}
         </span>
       </div>
 
-      {/* 80mm Thermal Slip Preview */}
-      <div className="p-4 bg-stone-100/80 flex justify-center">
-        <div className="w-full max-w-[300px] bg-white border border-gray-300 shadow-sm rounded-lg p-4 text-center text-xs text-gray-900">
-          {/* Temple Header */}
-          <div className="font-bold text-[13px] text-gray-900 font-tamil leading-snug">
-            {settings.temple_name_ta || 'அருள்மிகு அஷ்டபுஜ பெருமாள் திருக்கோயில்'}
-          </div>
-          <div className="font-semibold text-[11px] text-gray-800 mt-0.5">
-            {settings.temple_name_en || 'Ashtabhuja Perumal Kovil Temple'}
-          </div>
-          <div className="text-[9px] text-gray-500 mt-0.5">
-            {settings.temple_address_ta} | {settings.temple_address_en}
-          </div>
-
-          <div className="border-t border-dashed border-gray-400 my-2.5" />
-
-          {/* Line Items */}
-          {lineItems.length > 0 ? (
-            <div className="space-y-1.5 text-left">
-              {lineItems.map((item) => {
-                const subtotal = Number(item.price) * item.quantity;
-                return (
-                  <div key={item.id} className="flex items-start justify-between text-[11px] bg-gray-50 px-2 py-1 rounded border border-gray-200">
-                    <div className="pr-2">
-                      <div className="font-bold text-temple-maroon font-tamil leading-tight">
-                        {item.name_ta}
-                      </div>
-                      <div className="text-[10px] text-gray-700 font-medium">
-                        {item.name_en} × {item.quantity}
-                      </div>
-                    </div>
-                    <div className="font-bold text-gray-900 whitespace-nowrap">
-                      ₹ {subtotal.toFixed(2)}
-                    </div>
-                  </div>
-                );
-              })}
+      {/* Label Strip Preview */}
+      <div className="p-4 bg-stone-100/80 space-y-2">
+        {visibleRows.length > 0 ? (
+          <>
+            <div className="text-[10px] text-center text-gray-500 font-medium">
+              TVS LP46 Neo • {cfg.columns}-up ({cfg.cellWidthMm}×{cfg.heightMm}mm each) • Barcode only
             </div>
-          ) : (
-            <div className="py-2.5 px-2 bg-amber-50/60 border border-dashed border-amber-300 rounded text-[11px] text-amber-800">
-              Select ticket types on the left to preview items
+            <div className="max-w-[360px] mx-auto space-y-1.5">
+              {visibleRows.map((rowCodes, idx) => (
+                <div
+                  key={idx}
+                  style={{ gap: `${Math.max(4, cfg.colGapMm * 2)}px` }}
+                  className="bg-white p-1.5 rounded-lg border border-gray-300 shadow-sm flex"
+                >
+                  {rowCodes.map((code, colIdx) => (
+                    <PreviewBarcodeCell
+                      key={colIdx}
+                      code={code}
+                      isSample={!showingGenerated}
+                      cfg={cfg}
+                    />
+                  ))}
+                </div>
+              ))}
             </div>
-          )}
-
-          {/* Total Amount */}
-          <div className="mt-2.5 pt-2 border-t border-gray-300 flex items-baseline justify-between">
-            <span className="text-[11px] font-bold text-gray-700">
-              Total ({ticketCount} {ticketCount === 1 ? 'Ticket' : 'Tickets'})
-            </span>
-            <span className="text-lg font-black text-gray-900">
-              ₹ {displayTotal.toFixed(2)}
-            </span>
-          </div>
-
-          <div className="border-t border-dashed border-gray-400 my-2.5" />
-
-          {/* Devotee & Visit Metadata */}
-          <div className="text-left space-y-1 text-[10.5px]">
-            <div className="flex justify-between">
-              <span className="text-gray-500 font-medium">Bill No / ரசீது:</span>
-              <span className="font-mono font-bold text-gray-900">
-                {showingGenerated ? lastBill.bill_no : 'DRAFT (Auto)'}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500 font-medium">Visit Date / தேதி:</span>
-              <span className="font-bold">{formattedDate}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500 font-medium">Payment / கட்டணம்:</span>
-              <span className="font-bold">{displayPayment}</span>
-            </div>
-            {displayDevotee && (
-              <div className="flex justify-between">
-                <span className="text-gray-500 font-medium">Devotee / பக்தர்:</span>
-                <span className="font-semibold text-right max-w-[155px] truncate">{displayDevotee}</span>
+            {hiddenRows > 0 && (
+              <div className="text-center text-[11px] font-semibold text-temple-maroon pt-1">
+                + {hiddenRows} more label {hiddenRows === 1 ? 'row' : 'rows'} ({previewCodes.length - maxVisibleRows * cfg.columns} barcodes)
               </div>
             )}
-            {displayPhone && (
-              <div className="flex justify-between">
-                <span className="text-gray-500 font-medium">Phone / எண்:</span>
-                <span className="font-mono font-semibold">{displayPhone}</span>
+            {showingGenerated && onPreviewAll && (
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={onPreviewAll}
+                  className="inline-flex items-center space-x-1 text-[11px] font-bold text-temple-maroon hover:underline"
+                >
+                  <Printer className="w-3 h-3" />
+                  <span>Open Full Print Preview</span>
+                </button>
               </div>
             )}
-            {displaySlot && (
-              <div className="flex justify-between">
-                <span className="text-gray-500 font-medium">Slot / பூஜை:</span>
-                <span className="font-semibold">{displaySlot}</span>
-              </div>
-            )}
+          </>
+        ) : (
+          <div className="max-w-[360px] mx-auto bg-white p-2 rounded-lg border border-dashed border-amber-300 text-center text-[11px] text-amber-800">
+            Select General Darshan ticket count to preview {cfg.widthMm}×{cfg.heightMm}mm ({cfg.columns}-up) barcodes
           </div>
-
-          <div className="border-t border-dashed border-gray-400 my-2.5" />
-
-          {/* Barcode Preview */}
-          <div className="my-1.5 flex flex-col items-center">
-            <svg ref={barcodeRef} className="max-w-full h-11" />
-            <div className="font-mono font-bold text-[11px] tracking-widest mt-0.5 text-gray-800">
-              {showingGenerated ? barcodeValue : `${barcodeValue} (Sample)`}
-            </div>
-            {ticketCount > 1 && (
-              <div className="text-[9.5px] text-temple-maroon font-semibold mt-1">
-                Prints {ticketCount} individual entry tickets (1 barcode each)
-              </div>
-            )}
-          </div>
-
-          {/* Clickable Ticket List when viewing last generated bill */}
-          {showingGenerated && lastBill.tickets && lastBill.tickets.length > 0 && onPreviewTicket && (
-            <div className="mt-2 pt-2 border-t border-dashed border-gray-300 space-y-1">
-              <div className="text-[9.5px] font-bold text-gray-500 uppercase">Generated Tickets</div>
-              <div className="flex flex-wrap gap-1 justify-center">
-                {lastBill.tickets.map((tkt) => (
-                  <button
-                    key={tkt.id || tkt.ticket_code}
-                    type="button"
-                    onClick={() => onPreviewTicket(tkt)}
-                    className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[10px] font-mono font-semibold text-temple-maroon transition"
-                  >
-                    <Eye className="w-3 h-3" />
-                    <span>{tkt.ticket_code}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="border-t border-dashed border-gray-400 my-2.5" />
-
-          {/* Footer */}
-          <div className="text-[8.5px] text-gray-500 space-y-0.5 font-tamil">
-            <div>{settings.ticket_footer_ta}</div>
-            <div className="font-sans">{settings.ticket_footer_en}</div>
-            <div className="font-bold text-gray-800 pt-1 flex items-center justify-center space-x-1">
-              <Printer className="w-3 h-3 text-temple-maroon" />
-              <span>*** ONE ENTRY ONLY / ஒரு முறை மட்டுமே ***</span>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

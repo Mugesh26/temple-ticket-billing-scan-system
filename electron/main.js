@@ -426,7 +426,7 @@ ipcMain.handle('get-printers', async () => {
   return [];
 });
 
-ipcMain.handle('print-ticket-html', async (event, htmlContent, deviceName) => {
+ipcMain.handle('print-ticket-html', async (event, htmlContent, deviceName, customOptions = {}) => {
   return new Promise((resolve) => {
     const printWin = new BrowserWindow({
       show: false,
@@ -441,7 +441,7 @@ ipcMain.handle('print-ticket-html', async (event, htmlContent, deviceName) => {
       const printOptions = {
         silent: true,
         printBackground: true,
-        pageSize: { width: 80000, height: 200000 },
+        pageSize: customOptions?.pageSize || { width: 80000, height: 12000 },
         margins: { marginType: 'none' }
       };
 
